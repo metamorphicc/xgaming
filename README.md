@@ -1,7 +1,9 @@
 # XGaming
 
-[Open XGaming](https://metamorphicc.github.io/xgaming/) · [Play Glacier Run](https://metamorphicc.github.io/xgaming/#/play/glacier-3mixed) · [Try the studio](https://metamorphicc.github.io/xgaming/#/create?genre=quest)
+[Open XGaming Studio](https://metamorphicc.github.io/xgaming/#/create) · [Overview](https://metamorphicc.github.io/xgaming/)
 
-This repository contains the interactive GitHub Pages demo. Play the examples, remix a game, or create a Quest with up to five rooms.
+This repository serves the compiled site. Projects and checkpoints live in this browser. Export a ZIP to back up source files and imported assets. Opening a folder copies files into the studio. It does not write to the original folder.
 
-The demo uses browser templates. Prompt-based changes, favorites and drafts stay in the current browser. No AI server, account registration or token transactions are connected. Listings, balances, votes and fees are simulated.
+Agent mode proposes source files for review. Ask mode replies without changing files. Click Load model to download Qwen2.5 Coder 1.5B on a compatible WebGPU device. The editor works without the model. Review changes before running them in your engine. The site does not compile native releases.
+
+The arcade archive is separate from Studio. Marketplace figures, voting and portfolio examples do not represent real trades or on-chain activity.
