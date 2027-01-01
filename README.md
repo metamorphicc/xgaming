@@ -6,4 +6,6 @@ This repository serves the compiled site. Projects and checkpoints live in this 
 
 Agent mode proposes source files for review. Ask mode replies without changing files. Click Load model to download Qwen2.5 Coder 1.5B on a compatible WebGPU device. The editor works without the model. Review changes before running them in your engine. The site does not compile native releases.
 
-[Prepare a listing](https://metamorphicc.github.io/xgaming/#/marketplace/sell) for a Studio project. Drafts are stored in this browser. Publishing and offers require the server and are unavailable on Pages. The arcade archive, voting and portfolio simulations are separate examples.
+[Prepare a listing](https://metamorphicc.github.io/xgaming/#/marketplace/sell) for a Studio project. Drafts are stored in this browser. Publishing and offers require the server and are unavailable on Pages. The arcade archive and portfolio simulations are separate examples.
+
+[Enter the weekly hackathon](https://metamorphicc.github.io/xgaming/#/hackathons) to play, vote and rate games through [@xgaminbot](https://t.me/xgaminbot?start=contest). [Dashboard](https://metamorphicc.github.io/xgaming/#/dashboard) → Analytics shows your activity from shared game links in this browser. Creator stats are available through the bot.
