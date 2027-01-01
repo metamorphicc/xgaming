@@ -4,6 +4,8 @@
 
 This repository serves the compiled site. Projects and checkpoints live in this browser. Export a ZIP to back up source files and imported assets. Opening a folder copies files into the studio. It does not write to the original folder.
 
+Build mode turns a brief into a standalone browser game. Test it in Play, refine the draft and apply it before sharing. Portable links contain the complete index.html and can be copied or remixed. Token metadata is a local draft.
+
 Agent mode proposes source files for review. Ask mode replies without changing files. Click Load model to download Qwen2.5 Coder 1.5B on a compatible WebGPU device. The editor works without the model. Review changes before running them in your engine. The site does not compile native releases.
 
 [Prepare a listing](https://metamorphicc.github.io/xgaming/#/marketplace/sell) for a Studio project. Drafts are stored in this browser. Publishing and offers require the server and are unavailable on Pages. The arcade archive and portfolio simulations are separate examples.

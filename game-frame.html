@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; media-src data: blob:; font-src data:; connect-src 'none'; form-action 'none'; base-uri 'none'; frame-src 'none'; worker-src 'none'"
+    />
+    <meta name="referrer" content="no-referrer" />
+    <title>Game runtime</title>
+  </head>
+  <body>
+    <script>
+      ;(() => {
+        // Reject direct visits, unsandboxed embeds and foreign parents.
+        if (parent === self || self.origin !== 'null') return
+        const host = new URL(location.href).origin
+        const ticket = location.hash.slice(1)
+        if (!ticket) return
+        function load(e) {
+          if (
+            e.source !== parent ||
+            e.origin !== host ||
+            e.data?.ticket !== ticket ||
+            typeof e.data.html !== 'string' ||
+            e.data.html.length > 96000
+          )
+            return
+          removeEventListener('message', load)
+          const policy = document.querySelector('meta[http-equiv]').outerHTML
+          const code = e.data.html.replace(/^\s*<!doctype html\s*>/i, '')
+          document.open()
+          function report(message) {
+            parent.postMessage(
+              { ticket, kind: 'error', message: String(message).slice(0, 320) },
+              host,
+            )
+          }
+          addEventListener('error', (e) => report(e.message + ' (line ' + e.lineno + ')'))
+          addEventListener('unhandledrejection', (e) =>
+            report(e.reason?.message || 'Unhandled error'),
+          )
+          addEventListener('securitypolicyviolation', (e) =>
+            report('Blocked by the game sandbox: ' + e.violatedDirective),
+          )
+          document.write(
+            '<!doctype html>' + policy + '<meta name="referrer" content="no-referrer">' + code,
+          )
+          document.close()
+          parent.postMessage({ ticket, kind: 'loaded' }, host)
+        }
+        addEventListener('message', load)
+        parent.postMessage({ ticket, kind: 'ready' }, host)
+      })()
+    </script>
+  </body>
+</html>
