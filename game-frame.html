@@ -31,6 +31,25 @@
           const policy = document.querySelector('meta[http-equiv]').outerHTML
           const code = e.data.html.replace(/^\s*<!doctype html\s*>/i, '')
           document.open()
+          let snapshot = typeof e.data.saved === 'string' ? e.data.saved : null
+          let restored = false
+          const savePort = !port && e.ports[0]
+          window.__xGameHost = {
+            read() {
+              if (snapshot !== null) restored = true
+              return snapshot
+            },
+            write(raw, label) {
+              snapshot = raw
+              if (savePort) savePort.postMessage({ kind: 'progress', raw, label })
+              return true
+            },
+          }
+          function pass() {
+            if (e.data.saved && !restored)
+              return report('The game saved a checkpoint but never called XGame.load() on restart.')
+            port.postMessage({ kind: 'passed', raw: snapshot })
+          }
           function report(message) {
             const payload = { ticket, kind: 'error', message: String(message).slice(0, 320) }
             if (port) port.postMessage(payload)
@@ -108,6 +127,10 @@
                     'px without hiding controls.',
                 )
             }
+            if (e.data.saved) {
+              pass()
+              return
+            }
             const steps = e.data.steps
             if (steps?.length) {
               for (const step of steps) {
@@ -132,7 +155,7 @@
                 }
               }
               await settle(350)
-              port.postMessage({ kind: 'passed' })
+              pass()
               return
             }
             const button =
@@ -174,10 +197,15 @@
             await settle(350)
             if (Array.from(document.images).some((img) => img.complete && !img.naturalWidth))
               return report('A game image did not decode.')
-            port.postMessage({ kind: 'passed' })
+            pass()
           }
+          const kit = typeof e.data.kit === 'string' ? '<script>' + e.data.kit + '<\/script>' : ''
           document.write(
-            '<!doctype html>' + policy + '<meta name="referrer" content="no-referrer">' + code,
+            '<!doctype html>' +
+              policy +
+              '<meta name="referrer" content="no-referrer">' +
+              kit +
+              code,
           )
           document.close()
           if (port) check().catch((e) => report(e.message))
