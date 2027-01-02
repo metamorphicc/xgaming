@@ -23,31 +23,165 @@
             e.origin !== host ||
             e.data?.ticket !== ticket ||
             typeof e.data.html !== 'string' ||
-            e.data.html.length > 96000
+            e.data.html.length > 1000000
           )
             return
           removeEventListener('message', load)
+          const port = e.data.check && e.ports[0]
           const policy = document.querySelector('meta[http-equiv]').outerHTML
           const code = e.data.html.replace(/^\s*<!doctype html\s*>/i, '')
           document.open()
           function report(message) {
-            parent.postMessage(
-              { ticket, kind: 'error', message: String(message).slice(0, 320) },
-              host,
-            )
+            const payload = { ticket, kind: 'error', message: String(message).slice(0, 320) }
+            if (port) port.postMessage(payload)
+            else parent.postMessage(payload, host)
           }
-          addEventListener('error', (e) => report(e.message + ' (line ' + e.lineno + ')'))
+          addEventListener(
+            'error',
+            (e) => {
+              if (e.target instanceof HTMLImageElement) report('Image failed to load.')
+              else if (e.message)
+                report(
+                  e.message +
+                    ' (' +
+                    (e.filename?.split('/').pop()?.split('#')[0] || 'game') +
+                    ' line ' +
+                    e.lineno +
+                    ')',
+                )
+            },
+            true,
+          )
           addEventListener('unhandledrejection', (e) =>
             report(e.reason?.message || 'Unhandled error'),
           )
           addEventListener('securitypolicyviolation', (e) =>
             report('Blocked by the game sandbox: ' + e.violatedDirective),
           )
+          // Use the browser's own event loop, independent of the model's code.
+          const wait = window.setTimeout.bind(window)
+          async function check() {
+            const settle = (ms) => new Promise((r) => wait(r, ms))
+            await settle(480)
+            function visible(el) {
+              const r = el.getBoundingClientRect()
+              return (
+                r.width > 0 &&
+                r.height > 0 &&
+                r.right > 0 &&
+                r.bottom > 0 &&
+                r.left < innerWidth &&
+                r.top < innerHeight &&
+                getComputedStyle(el).visibility !== 'hidden'
+              )
+            }
+            const find = (q) => Array.from(document.querySelectorAll(q)).filter(visible)
+            const buttons = find('button:not(:disabled),[role=button],input[type=button]')
+            const screen = find('canvas,svg,img')[0]
+            if (!buttons.length && !screen && !document.body.innerText.trim())
+              return report('Blank game at startup. Render the first playable screen.')
+            if (
+              document.documentElement.scrollWidth > innerWidth + 8 &&
+              getComputedStyle(document.body).overflowX !== 'hidden'
+            )
+              return report('Page is wider than the viewport. Fit the game and controls on screen.')
+            // A clipped carousel is fine if a player can actually scroll it.
+            for (const button of buttons) {
+              const rect = button.getBoundingClientRect()
+              if (rect.right <= innerWidth + 3 && rect.left >= -3) continue
+              let scrollable = false
+              for (let box = button.parentElement; box; box = box.parentElement) {
+                if (
+                  /^(auto|scroll)$/.test(getComputedStyle(box).overflowX) &&
+                  box.scrollWidth > box.clientWidth
+                ) {
+                  scrollable = true
+                  break
+                }
+              }
+              if (!scrollable)
+                return report(
+                  'Control ' +
+                    (button.id ? '#' + button.id : button.innerText.slice(0, 40)) +
+                    ' is clipped horizontally. Fit the full button and its parent row in ' +
+                    innerWidth +
+                    'px without hiding controls.',
+                )
+            }
+            const steps = e.data.steps
+            if (steps?.length) {
+              for (const step of steps) {
+                const selector = step.click || step.expect
+                const element = document.querySelector(selector)
+                if (!element || !element.getClientRects().length)
+                  return report('Test target missing or hidden: ' + selector)
+                element.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+                if (!visible(element)) return report('Test target outside viewport: ' + selector)
+                if (step.click) {
+                  if (element.disabled) return report('Control disabled: ' + selector)
+                  const read = () => document.querySelector(step.changes)?.textContent
+                  const initial = step.changes ? read() : null
+                  if (step.changes && initial == null)
+                    return report('Missing counter: ' + step.changes)
+                  element.click()
+                  await settle(260)
+                  if (step.changes && (read() == null || initial === read()))
+                    return report('Clicking ' + selector + ' did not change ' + step.changes)
+                } else if (step.text && !element.textContent.includes(step.text)) {
+                  return report('Expected ' + selector + ' to contain ' + step.text)
+                }
+              }
+              await settle(350)
+              port.postMessage({ kind: 'passed' })
+              return
+            }
+            const button =
+              buttons.find((b) =>
+                /^(play|start|begin|continue|new game|fight|launch)\b/i.test(b.innerText.trim()),
+              ) || buttons.find((b) => !/reset|quit|pause|restart|mute|sound/i.test(b.innerText))
+            const target = button || screen || document.body
+            const r = target.getBoundingClientRect()
+            const options = {
+              bubbles: true,
+              cancelable: true,
+              clientX: r.left + r.width / 2,
+              clientY: r.top + r.height / 2,
+              button: 0,
+              pointerType: innerWidth < 600 ? 'touch' : 'mouse',
+              isPrimary: true,
+            }
+            for (const type of [
+              'pointermove',
+              'pointerdown',
+              'mousedown',
+              'pointerup',
+              'mouseup',
+              'click',
+            ])
+              target.dispatchEvent(new PointerEvent(type, options))
+            await settle(150)
+            for (const key of ['ArrowRight', ' ']) {
+              const opt = {
+                bubbles: true,
+                cancelable: true,
+                key,
+                code: key === ' ' ? 'Space' : key,
+              }
+              document.body.dispatchEvent(new KeyboardEvent('keydown', opt))
+              await settle(75)
+              document.body.dispatchEvent(new KeyboardEvent('keyup', opt))
+            }
+            await settle(350)
+            if (Array.from(document.images).some((img) => img.complete && !img.naturalWidth))
+              return report('A game image did not decode.')
+            port.postMessage({ kind: 'passed' })
+          }
           document.write(
             '<!doctype html>' + policy + '<meta name="referrer" content="no-referrer">' + code,
           )
           document.close()
-          parent.postMessage({ ticket, kind: 'loaded' }, host)
+          if (port) check().catch((e) => report(e.message))
+          else parent.postMessage({ ticket, kind: 'loaded' }, host)
         }
         addEventListener('message', load)
         parent.postMessage({ ticket, kind: 'ready' }, host)
